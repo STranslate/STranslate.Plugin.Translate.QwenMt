@@ -1,3 +1,5 @@
+using STranslate.Plugin.ModelSelection;
+using SdkModelPicker = STranslate.Plugin.ModelSelection.ModelPicker;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -15,6 +17,15 @@ namespace STranslate.Plugin.Translate.QwenMt.ViewModel;
 
 public partial class SettingsViewModel : ObservableObject, IDisposable
 {
+    private IDisposable? _modelPicker;
+    public IDisposable ModelPicker => _modelPicker ??= SdkModelPicker.ForSettings(
+        this, _context, ModelCatalogs.QwenMt, () => new(null, _settings.ApiKey),
+        _settings.Model, _settings.Models, id =>
+        {
+            _settings.Model = id;
+            _context.SaveSettingStorage<Settings>();
+        });
+
     private readonly IPluginContext _context;
     private readonly Settings _settings;
     private bool _isUpdating = false;
@@ -26,6 +37,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
 
         ApiKey = settings.ApiKey;
         Model = settings.Model;
+        settings.Models ??= [];
         Models = [.. settings.Models];
         IsEnableTerms = settings.IsEnableTerms;
         IsEnableDomains = settings.IsEnableDomains;
@@ -217,6 +229,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _modelPicker?.Dispose();
         PropertyChanged -= OnPropertyChanged;
         Models.CollectionChanged -= OnModelsCollectionChanged;
         _items.CollectionChanged -= OnTermsCollectionChanged;
